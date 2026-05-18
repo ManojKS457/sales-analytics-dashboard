@@ -5,7 +5,7 @@ import seaborn as sns
 import plotly.express as px
 
 # -----------------------------------
-# PAGE CONFIG
+# PAGE CONFIGURATION
 # -----------------------------------
 
 st.set_page_config(
@@ -36,19 +36,20 @@ st.markdown("### Interactive Dashboard using Streamlit")
 # -----------------------------------
 
 uploaded_file = st.file_uploader(
-    "Upload CSV File",
+    "📂 Upload CSV File",
     type=["csv"]
 )
 
+# -----------------------------------
+# IF FILE IS UPLOADED
+# -----------------------------------
+
 if uploaded_file is not None:
 
-    # -----------------------------------
-    # READ DATA
-    # -----------------------------------
-
+    # Read CSV File
     df = pd.read_csv(uploaded_file, encoding='latin1')
 
-    # Convert date column if available
+    # Convert Date Column
     if 'Order Date' in df.columns:
         df['Order Date'] = pd.to_datetime(df['Order Date'])
 
@@ -56,7 +57,7 @@ if uploaded_file is not None:
     # SIDEBAR FILTERS
     # -----------------------------------
 
-    st.sidebar.header("📌 Filter Data")
+    st.sidebar.header("📌 Filter Options")
 
     # Region Filter
     if 'Region' in df.columns:
@@ -86,8 +87,6 @@ if uploaded_file is not None:
 
     st.subheader("📈 Dashboard Metrics")
 
-    numeric_columns = df.select_dtypes(include='number').columns
-
     total_rows = df.shape[0]
     total_columns = df.shape[1]
 
@@ -109,7 +108,7 @@ if uploaded_file is not None:
     col4.metric("Total Profit", f"${total_profit:,.2f}")
 
     # -----------------------------------
-    # DATA PREVIEW
+    # DATASET PREVIEW
     # -----------------------------------
 
     st.subheader("🗂 Dataset Preview")
@@ -117,174 +116,152 @@ if uploaded_file is not None:
     st.dataframe(df)
 
     # -----------------------------------
-    # GRAPH SELECTION
+    # DASHBOARD VISUALIZATIONS
     # -----------------------------------
 
-    st.sidebar.header("📊 Graph Settings")
+    st.subheader("📊 Dashboard Visualizations")
 
-    graph_type = st.sidebar.selectbox(
-        "Select Graph Type",
-        [
-            "Bar Chart",
-            "Line Chart",
-            "Scatter Plot",
-            "Histogram",
-            "Pie Chart",
-            "Box Plot",
-            "Heatmap"
-        ]
+    # ================================
+    # BAR CHART
+    # ================================
+
+    if 'Region' in df.columns and 'Sales' in df.columns:
+
+        st.subheader("📍 Sales by Region")
+
+        sales_region = df.groupby('Region')['Sales'].sum().reset_index()
+
+        fig1 = px.bar(
+            sales_region,
+            x='Region',
+            y='Sales',
+            color='Region',
+            title='Region-wise Sales'
+        )
+
+        st.plotly_chart(fig1, use_container_width=True)
+
+    # ================================
+    # PIE CHART
+    # ================================
+
+    if 'Category' in df.columns and 'Profit' in df.columns:
+
+        st.subheader("🥧 Profit by Category")
+
+        profit_category = df.groupby('Category')['Profit'].sum().reset_index()
+
+        fig2 = px.pie(
+            profit_category,
+            names='Category',
+            values='Profit',
+            title='Profit Distribution'
+        )
+
+        st.plotly_chart(fig2, use_container_width=True)
+
+    # ================================
+    # LINE CHART
+    # ================================
+
+    if 'Order Date' in df.columns and 'Sales' in df.columns:
+
+        st.subheader("📈 Monthly Sales Trend")
+
+        df['Month'] = df['Order Date'].dt.to_period('M').astype(str)
+
+        monthly_sales = df.groupby('Month')['Sales'].sum().reset_index()
+
+        fig3 = px.line(
+            monthly_sales,
+            x='Month',
+            y='Sales',
+            markers=True,
+            title='Monthly Sales Trend'
+        )
+
+        st.plotly_chart(fig3, use_container_width=True)
+
+    # ================================
+    # SCATTER PLOT
+    # ================================
+
+    if (
+        'Discount' in df.columns and
+        'Profit' in df.columns and
+        'Sales' in df.columns
+    ):
+
+        st.subheader("🎯 Discount vs Profit")
+
+        fig4 = px.scatter(
+            df,
+            x='Discount',
+            y='Profit',
+            color='Category',
+            size='Sales',
+            hover_data=['Sub-Category'],
+            title='Discount Impact on Profit'
+        )
+
+        st.plotly_chart(fig4, use_container_width=True)
+
+    # ================================
+    # HISTOGRAM
+    # ================================
+
+    if 'Sales' in df.columns:
+
+        st.subheader("📊 Sales Distribution")
+
+        fig5 = px.histogram(
+            df,
+            x='Sales',
+            nbins=30,
+            title='Sales Distribution'
+        )
+
+        st.plotly_chart(fig5, use_container_width=True)
+
+    # ================================
+    # BOX PLOT
+    # ================================
+
+    if 'Profit' in df.columns:
+
+        st.subheader("📦 Profit Box Plot")
+
+        fig6 = px.box(
+            df,
+            y='Profit',
+            title='Profit Distribution'
+        )
+
+        st.plotly_chart(fig6, use_container_width=True)
+
+    # ================================
+    # HEATMAP
+    # ================================
+
+    st.subheader("🔥 Correlation Heatmap")
+
+    numeric_df = df.select_dtypes(include=['float64', 'int64'])
+
+    corr = numeric_df.corr()
+
+    fig, ax = plt.subplots(figsize=(12, 6))
+
+    sns.heatmap(
+        corr,
+        annot=True,
+        cmap='coolwarm',
+        ax=ax
     )
 
-    all_columns = df.columns.tolist()
+    st.pyplot(fig)
 
     # -----------------------------------
-    # BAR CHART
-    # -----------------------------------
-
-    if graph_type == "Bar Chart":
-
-        x_axis = st.sidebar.selectbox("Select X-axis", all_columns)
-        y_axis = st.sidebar.selectbox("Select Y-axis", numeric_columns)
-
-        fig = px.bar(
-            df,
-            x=x_axis,
-            y=y_axis,
-            color=x_axis,
-            title=f"{y_axis} by {x_axis}"
-        )
-
-        st.plotly_chart(fig, use_container_width=True)
-
-    # -----------------------------------
-    # LINE CHART
-    # -----------------------------------
-
-    elif graph_type == "Line Chart":
-
-        x_axis = st.sidebar.selectbox("Select X-axis", all_columns)
-        y_axis = st.sidebar.selectbox("Select Y-axis", numeric_columns)
-
-        fig = px.line(
-            df,
-            x=x_axis,
-            y=y_axis,
-            markers=True,
-            title=f"{y_axis} vs {x_axis}"
-        )
-
-        st.plotly_chart(fig, use_container_width=True)
-
-    # -----------------------------------
-    # SCATTER PLOT
-    # -----------------------------------
-
-    elif graph_type == "Scatter Plot":
-
-        x_axis = st.sidebar.selectbox("Select X-axis", numeric_columns)
-        y_axis = st.sidebar.selectbox("Select Y-axis", numeric_columns)
-
-        fig = px.scatter(
-            df,
-            x=x_axis,
-            y=y_axis,
-            color=y_axis,
-            size=y_axis,
-            hover_data=all_columns,
-            title=f"{y_axis} vs {x_axis}"
-        )
-
-        st.plotly_chart(fig, use_container_width=True)
-
-    # -----------------------------------
-    # HISTOGRAM
-    # -----------------------------------
-
-    elif graph_type == "Histogram":
-
-        column = st.sidebar.selectbox(
-            "Select Column",
-            numeric_columns
-        )
-
-        fig = px.histogram(
-            df,
-            x=column,
-            nbins=30,
-            title=f"{column} Distribution"
-        )
-
-        st.plotly_chart(fig, use_container_width=True)
-
-    # -----------------------------------
-    # PIE CHART
-    # -----------------------------------
-
-    elif graph_type == "Pie Chart":
-
-        category_col = st.sidebar.selectbox(
-            "Select Category Column",
-            all_columns
-        )
-
-        value_col = st.sidebar.selectbox(
-            "Select Value Column",
-            numeric_columns
-        )
-
-        pie_data = df.groupby(category_col)[value_col].sum().reset_index()
-
-        fig = px.pie(
-            pie_data,
-            names=category_col,
-            values=value_col,
-            title=f"{value_col} Distribution"
-        )
-
-        st.plotly_chart(fig, use_container_width=True)
-
-    # -----------------------------------
-    # BOX PLOT
-    # -----------------------------------
-
-    elif graph_type == "Box Plot":
-
-        y_axis = st.sidebar.selectbox(
-            "Select Column",
-            numeric_columns
-        )
-
-        fig = px.box(
-            df,
-            y=y_axis,
-            title=f"{y_axis} Box Plot"
-        )
-
-        st.plotly_chart(fig, use_container_width=True)
-
-    # -----------------------------------
-    # HEATMAP
-    # -----------------------------------
-
-    elif graph_type == "Heatmap":
-
-        st.subheader("🔥 Correlation Heatmap")
-
-        corr = df[numeric_columns].corr()
-
-        fig, ax = plt.subplots(figsize=(12, 6))
-
-        sns.heatmap(
-            corr,
-            annot=True,
-            cmap="coolwarm",
-            ax=ax
-        )
-
-        st.pyplot(fig)
-
-    # -----------------------------------
-    # DOWNLOAD BUTTON
+    # DOWNLOAD FILTERED DATA
     # -----------------------------------
 
     st.subheader("⬇ Download Filtered Dataset")
@@ -297,6 +274,10 @@ if uploaded_file is not None:
         file_name="filtered_data.csv",
         mime="text/csv"
     )
+
+# -----------------------------------
+# IF NO FILE UPLOADED
+# -----------------------------------
 
 else:
 
