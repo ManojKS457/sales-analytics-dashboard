@@ -4,161 +4,300 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import plotly.express as px
 
-# Page Configuration
+# -----------------------------------
+# PAGE CONFIG
+# -----------------------------------
+
 st.set_page_config(
-    page_title="Sales Dashboard",
+    page_title="Sales Analytics Dashboard",
     page_icon="📊",
     layout="wide"
 )
 
-# Dashboard Title
+# -----------------------------------
+# LOAD CSS
+# -----------------------------------
+
+def load_css():
+    with open("styles/style.css") as f:
+        st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
+
+load_css()
+
+# -----------------------------------
+# TITLE
+# -----------------------------------
+
 st.title("📊 Sales Analytics Dashboard")
-st.markdown("Interactive Dashboard using Streamlit")
+st.markdown("### Interactive Dashboard using Streamlit")
 
-# Load Dataset
-df = pd.read_csv("data/SampleSuperstore.csv", encoding='latin1')
+# -----------------------------------
+# FILE UPLOADER
+# -----------------------------------
 
-# Convert Date Column
-df['Order Date'] = pd.to_datetime(df['Order Date'])
-
-# Sidebar
-st.sidebar.header("Filter Options")
-
-# Region Filter
-region = st.sidebar.multiselect(
-    "Select Region",
-    options=df['Region'].unique(),
-    default=df['Region'].unique()
+uploaded_file = st.file_uploader(
+    "Upload CSV File",
+    type=["csv"]
 )
 
-# Category Filter
-category = st.sidebar.multiselect(
-    "Select Category",
-    options=df['Category'].unique(),
-    default=df['Category'].unique()
-)
+if uploaded_file is not None:
 
-# Filter Data
-filtered_df = df[
-    (df['Region'].isin(region)) &
-    (df['Category'].isin(category))
-]
+    # -----------------------------------
+    # READ DATA
+    # -----------------------------------
 
-# KPI Section
-total_sales = filtered_df['Sales'].sum()
-total_profit = filtered_df['Profit'].sum()
-total_orders = filtered_df.shape[0]
+    df = pd.read_csv(uploaded_file, encoding='latin1')
 
-st.subheader("📌 Dashboard Metrics")
+    # Convert date column if available
+    if 'Order Date' in df.columns:
+        df['Order Date'] = pd.to_datetime(df['Order Date'])
 
-col1, col2, col3 = st.columns(3)
+    # -----------------------------------
+    # SIDEBAR FILTERS
+    # -----------------------------------
 
-col1.metric("Total Sales", f"${total_sales:,.2f}")
-col2.metric("Total Profit", f"${total_profit:,.2f}")
-col3.metric("Total Orders", total_orders)
+    st.sidebar.header("📌 Filter Data")
 
-# Sales by Region
-st.subheader("📍 Sales by Region")
+    # Region Filter
+    if 'Region' in df.columns:
 
-sales_region = filtered_df.groupby('Region')['Sales'].sum().reset_index()
+        region = st.sidebar.multiselect(
+            "Select Region",
+            options=df['Region'].unique(),
+            default=df['Region'].unique()
+        )
 
-fig1 = px.bar(
-    sales_region,
-    x='Region',
-    y='Sales',
-    color='Region',
-    title='Region-wise Sales'
-)
+        df = df[df['Region'].isin(region)]
 
-st.plotly_chart(fig1, use_container_width=True)
+    # Category Filter
+    if 'Category' in df.columns:
 
-# Profit by Category
-st.subheader("📦 Profit by Category")
+        category = st.sidebar.multiselect(
+            "Select Category",
+            options=df['Category'].unique(),
+            default=df['Category'].unique()
+        )
 
-profit_category = filtered_df.groupby('Category')['Profit'].sum().reset_index()
+        df = df[df['Category'].isin(category)]
 
-fig2 = px.pie(
-    profit_category,
-    names='Category',
-    values='Profit',
-    title='Profit Distribution'
-)
+    # -----------------------------------
+    # KPI METRICS
+    # -----------------------------------
 
-st.plotly_chart(fig2, use_container_width=True)
+    st.subheader("📈 Dashboard Metrics")
 
-# Monthly Sales Trend
-st.subheader("📈 Monthly Sales Trend")
+    numeric_columns = df.select_dtypes(include='number').columns
 
-filtered_df['Month'] = filtered_df['Order Date'].dt.to_period('M').astype(str)
+    total_rows = df.shape[0]
+    total_columns = df.shape[1]
 
-monthly_sales = filtered_df.groupby('Month')['Sales'].sum().reset_index()
+    if 'Sales' in df.columns:
+        total_sales = df['Sales'].sum()
+    else:
+        total_sales = 0
 
-fig3 = px.line(
-    monthly_sales,
-    x='Month',
-    y='Sales',
-    markers=True,
-    title='Monthly Sales'
-)
+    if 'Profit' in df.columns:
+        total_profit = df['Profit'].sum()
+    else:
+        total_profit = 0
 
-st.plotly_chart(fig3, use_container_width=True)
+    col1, col2, col3, col4 = st.columns(4)
 
-# Scatter Plot
-st.subheader("🎯 Discount vs Profit")
+    col1.metric("Rows", total_rows)
+    col2.metric("Columns", total_columns)
+    col3.metric("Total Sales", f"${total_sales:,.2f}")
+    col4.metric("Total Profit", f"${total_profit:,.2f}")
 
-fig4 = px.scatter(
-    filtered_df,
-    x='Discount',
-    y='Profit',
-    color='Category',
-    size='Sales',
-    hover_data=['Sub-Category'],
-    title='Discount Impact on Profit'
-)
+    # -----------------------------------
+    # DATA PREVIEW
+    # -----------------------------------
 
-st.plotly_chart(fig4, use_container_width=True)
+    st.subheader("🗂 Dataset Preview")
 
-# Histogram
-st.subheader("📊 Sales Distribution")
+    st.dataframe(df)
 
-fig5 = px.histogram(
-    filtered_df,
-    x='Sales',
-    nbins=30,
-    title='Sales Distribution'
-)
+    # -----------------------------------
+    # GRAPH SELECTION
+    # -----------------------------------
 
-st.plotly_chart(fig5, use_container_width=True)
+    st.sidebar.header("📊 Graph Settings")
 
-# Correlation Heatmap
-st.subheader("🔥 Correlation Heatmap")
+    graph_type = st.sidebar.selectbox(
+        "Select Graph Type",
+        [
+            "Bar Chart",
+            "Line Chart",
+            "Scatter Plot",
+            "Histogram",
+            "Pie Chart",
+            "Box Plot",
+            "Heatmap"
+        ]
+    )
 
-numeric_df = filtered_df.select_dtypes(include=['float64', 'int64'])
+    all_columns = df.columns.tolist()
 
-corr = numeric_df.corr()
+    # -----------------------------------
+    # BAR CHART
+    # -----------------------------------
 
-fig, ax = plt.subplots(figsize=(10, 5))
+    if graph_type == "Bar Chart":
 
-sns.heatmap(
-    corr,
-    annot=True,
-    cmap='coolwarm',
-    ax=ax
-)
+        x_axis = st.sidebar.selectbox("Select X-axis", all_columns)
+        y_axis = st.sidebar.selectbox("Select Y-axis", numeric_columns)
 
-st.pyplot(fig)
+        fig = px.bar(
+            df,
+            x=x_axis,
+            y=y_axis,
+            color=x_axis,
+            title=f"{y_axis} by {x_axis}"
+        )
 
-# Data Preview
-st.subheader("🗂 Dataset Preview")
+        st.plotly_chart(fig, use_container_width=True)
 
-st.dataframe(filtered_df)
+    # -----------------------------------
+    # LINE CHART
+    # -----------------------------------
 
-# Download Filtered Data
-csv = filtered_df.to_csv(index=False).encode('utf-8')
+    elif graph_type == "Line Chart":
 
-st.download_button(
-    label="⬇ Download Filtered Data",
-    data=csv,
-    file_name='filtered_sales_data.csv',
-    mime='text/csv'
-)
+        x_axis = st.sidebar.selectbox("Select X-axis", all_columns)
+        y_axis = st.sidebar.selectbox("Select Y-axis", numeric_columns)
+
+        fig = px.line(
+            df,
+            x=x_axis,
+            y=y_axis,
+            markers=True,
+            title=f"{y_axis} vs {x_axis}"
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+    # -----------------------------------
+    # SCATTER PLOT
+    # -----------------------------------
+
+    elif graph_type == "Scatter Plot":
+
+        x_axis = st.sidebar.selectbox("Select X-axis", numeric_columns)
+        y_axis = st.sidebar.selectbox("Select Y-axis", numeric_columns)
+
+        fig = px.scatter(
+            df,
+            x=x_axis,
+            y=y_axis,
+            color=y_axis,
+            size=y_axis,
+            hover_data=all_columns,
+            title=f"{y_axis} vs {x_axis}"
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+    # -----------------------------------
+    # HISTOGRAM
+    # -----------------------------------
+
+    elif graph_type == "Histogram":
+
+        column = st.sidebar.selectbox(
+            "Select Column",
+            numeric_columns
+        )
+
+        fig = px.histogram(
+            df,
+            x=column,
+            nbins=30,
+            title=f"{column} Distribution"
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+    # -----------------------------------
+    # PIE CHART
+    # -----------------------------------
+
+    elif graph_type == "Pie Chart":
+
+        category_col = st.sidebar.selectbox(
+            "Select Category Column",
+            all_columns
+        )
+
+        value_col = st.sidebar.selectbox(
+            "Select Value Column",
+            numeric_columns
+        )
+
+        pie_data = df.groupby(category_col)[value_col].sum().reset_index()
+
+        fig = px.pie(
+            pie_data,
+            names=category_col,
+            values=value_col,
+            title=f"{value_col} Distribution"
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+    # -----------------------------------
+    # BOX PLOT
+    # -----------------------------------
+
+    elif graph_type == "Box Plot":
+
+        y_axis = st.sidebar.selectbox(
+            "Select Column",
+            numeric_columns
+        )
+
+        fig = px.box(
+            df,
+            y=y_axis,
+            title=f"{y_axis} Box Plot"
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+    # -----------------------------------
+    # HEATMAP
+    # -----------------------------------
+
+    elif graph_type == "Heatmap":
+
+        st.subheader("🔥 Correlation Heatmap")
+
+        corr = df[numeric_columns].corr()
+
+        fig, ax = plt.subplots(figsize=(12, 6))
+
+        sns.heatmap(
+            corr,
+            annot=True,
+            cmap="coolwarm",
+            ax=ax
+        )
+
+        st.pyplot(fig)
+
+    # -----------------------------------
+    # DOWNLOAD BUTTON
+    # -----------------------------------
+
+    st.subheader("⬇ Download Filtered Dataset")
+
+    csv = df.to_csv(index=False).encode('utf-8')
+
+    st.download_button(
+        label="Download CSV",
+        data=csv,
+        file_name="filtered_data.csv",
+        mime="text/csv"
+    )
+
+else:
+
+    st.info("📂 Please upload a CSV file to continue.")
